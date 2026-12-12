@@ -29,6 +29,10 @@ export default function SimpleWeek({ plan, skippedDays, onSkip, onSwap, onRemove
   const now = new Date();
   const dateKey = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
   const dates = Array.from({length:7},(_,i)=>dateKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i)));
+  const [selectedDate, setSelectedDate] = useState(null);
+  const allDates = [...new Set([...dates, ...plan.map(m=>m.date).filter(d=>d && d>=dates[0])])].sort();
+  const currentDate = allDates.includes(selectedDate) ? selectedDate : dates[0];
+  const locale = ({en:"en-SG",zh:"zh-SG",my:"my-MM",tl:"fil-PH"})[language] || "en-SG";
   const hasCurrentPlan = plan.some(m => dates.includes(m.date) && m.mealType === "dinner");
   const activeMeals = plan.filter(m => !m.date || !skippedDays.includes(m.date));
   const recipeOptions = (pickableMeals || []).filter(m => {
@@ -48,6 +52,27 @@ export default function SimpleWeek({ plan, skippedDays, onSkip, onSwap, onRemove
       <p style={{ color: "#67677E", margin: 0, lineHeight: 1.5 }}>{t("weekSub")}</p></div><FoodArt kind="meal" size={110}/>
     </div>
     {view === "meals" && <>
+      <div style={{margin:"18px 0 4px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <strong style={{fontSize:14}}>{dateLabel(currentDate,language)}</strong>
+        <div style={{display:"flex",gap:6}}>
+          <button aria-label="Previous day" disabled={currentDate===allDates[0]} style={actionStyle} onClick={()=>setSelectedDate(allDates[allDates.indexOf(currentDate)-1])}><ArrowLeft size={16}/></button>
+          <button aria-label="Next day" disabled={currentDate===allDates[allDates.length-1]} style={actionStyle} onClick={()=>setSelectedDate(allDates[allDates.indexOf(currentDate)+1])}><ArrowRight size={16}/></button>
+        </div>
+      </div>
+      <div role="group" aria-label="Choose a meal date" style={{display:"flex",gap:8,overflowX:"auto",padding:"8px 2px 12px",scrollSnapType:"x proximity"}}>
+        {allDates.map((date,index)=>{
+          const [y,m,d]=date.split("-").map(Number);
+          const day=new Date(y,m-1,d);
+          const selected=date===currentDate;
+          const planned=plan.some(meal=>meal.date===date);
+          return <button key={date} aria-label={dateLabel(date,language)} aria-pressed={selected} onClick={e=>{setSelectedDate(date);e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});}} style={{flex:"0 0 60px",scrollSnapAlign:"start",border:selected?"1px solid #303241":"1px solid #E5E3EE",borderRadius:16,background:selected?"#303241":"#fff",color:selected?"#fff":"#303241",padding:"10px 4px",display:"grid",justifyItems:"center",gap:4,cursor:"pointer"}}>
+            <span style={{fontSize:11}}>{index===0?"Today":index===1?"Tmrw":day.toLocaleDateString(locale,{weekday:"short"})}</span>
+            <strong style={{fontSize:23,lineHeight:1.2}}>{d}</strong>
+            <span style={{fontSize:11}}>{day.toLocaleDateString(locale,{month:"short"})}</span>
+            <span aria-hidden="true" style={{width:5,height:5,borderRadius:"50%",background:skippedDays.includes(date)?"#B6B2E0":planned?"#EAA28F":"transparent"}}/>
+          </button>;
+        })}
+      </div>
       <div style={{ display: "flex", gap: 8, margin: "17px 0", padding: 5, background: "#F1EFFB", borderRadius: 15 }} role="group" aria-label="Meals shown">
         {[[false,t("dinnerTab")],[true,t("allMeals")]].map(([all,label]) => <button key={label} aria-pressed={showAllMeals===all} onClick={()=>setShowAllMeals(all)} style={{ flex:1, padding:"12px 8px", border:0, borderRadius:12, background:showAllMeals===all?"#fff":"transparent", boxShadow:showAllMeals===all?"0 2px 8px #30324112":"none", color:"#303241", fontWeight:showAllMeals===all?800:600 }}>{label}</button>)}
       </div>
@@ -56,7 +81,7 @@ export default function SimpleWeek({ plan, skippedDays, onSkip, onSwap, onRemove
         <h3>{t("nothingPlanned")}</h3><p style={{ color: "#67677E" }}>Get seven dinners in one tap. You can swap any dish afterwards.</p>
         <button style={{ ...ui.button, background: "#EAA28F", color: "#303241" }} onClick={onGenerate}>{t("planWeek")}</button></section>}
       <div style={{ display: "grid", gap: 13 }}>
-        {dates.map(date => {
+        {[currentDate].map(date => {
           const meals = plan.filter(m => m.date === date && (showAllMeals || m.mealType === "dinner"));
           const other = plan.filter(m => m.date === date && m.mealType !== "dinner");
           const skipped = skippedDays.includes(date);
@@ -114,7 +139,7 @@ export default function SimpleWeek({ plan, skippedDays, onSkip, onSwap, onRemove
     {(swapUid || adding || moveUid) && <div role="dialog" aria-modal="true" aria-label="Edit meal" style={{ position: "fixed", inset: 0, zIndex: 50, background: "#303241CC", display: "grid", placeItems: "center", padding: 16 }}>
       <div style={{ ...ui.card, width: "100%", maxWidth: 520, maxHeight: "85vh", overflowY: "auto" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h3 style={{ margin: "0 0 12px" }}>{moveUid ? "Move to another day" : swapUid ? "Swap this dish" : "Add dish to dinner"}</h3><button style={actionStyle} onClick={() => { setSwapUid(null); setAdding(null); setMoveUid(null); }}>{t("close")}</button></div>
-        {moveUid ? <div style={{ display: "grid", gap: 8 }}>{dates.map(date => <button key={date} style={ui.button} onClick={() => { onMove(moveUid,date); setMoveUid(null); }}>{dateLabel(date,language)}</button>)}</div> : <>
+        {moveUid ? <div style={{ display: "grid", gap: 8 }}>{allDates.map(date => <button key={date} style={ui.button} onClick={() => { onMove(moveUid,date); setMoveUid(null); }}>{dateLabel(date,language)}</button>)}</div> : <>
           {adding && <div style={{display:"flex",gap:8,marginBottom:12}}><button type="button" aria-pressed={!vegetablesOnly} onClick={()=>setVegetablesOnly(false)} style={{...ui.button,background:!vegetablesOnly?"#FCE5DE":"#fff"}}>All dishes</button><button type="button" aria-pressed={vegetablesOnly} onClick={()=>setVegetablesOnly(true)} style={{...ui.button,background:vegetablesOnly?"#FCE5DE":"#fff"}}>🥬 Vegetables</button></div>}
           <input aria-label="Search recipes" placeholder={t("searchRecipes")} value={query} onChange={e => setQuery(e.target.value)} style={{ width: "100%", padding: 13, border: "1px solid #E5E3EE", borderRadius: 10, marginBottom: 12 }} />
           {adding && <p style={{fontSize:12,color:"#67677E",margin:"0 0 10px"}}>Adds to this dinner without replacing the existing dishes.</p>}
